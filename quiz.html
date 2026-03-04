@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>חידון אינטראקטיבי – נשים לוחמות: איזה סוג אומץ יש לך?</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121a33; --text:#e9ecff; --muted:#aab2e8; --accent:#7aa2ff; --danger:#ff6b6b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Hebrew", Arial;
+           background: radial-gradient(1200px 600px at 80% -10%, #1b2a66 0%, transparent 60%),
+                       radial-gradient(900px 500px at 10% 0%, #2a1b66 0%, transparent 55%),
+                       var(--bg);
+           color: var(--text); }
+    header { padding: 24px 16px 8px; max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 34px); }
+    p  { margin: 0; color: var(--muted); line-height: 1.5; }
+    main { max-width: 920px; margin: 0 auto; padding: 16px; }
+    .card { background: rgba(18,26,51,0.9); border: 1px solid rgba(122,162,255,0.18);
+            border-radius: 16px; padding: 18px; margin: 12px 0; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .q-title { font-size: 18px; margin: 0 0 12px; }
+    .options { display: grid; gap: 10px; }
+    label.opt {
+      display:flex; gap:10px; align-items:flex-start;
+      padding: 12px 12px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      cursor:pointer;
+      transition: transform .05s ease, border-color .12s ease, background .12s ease;
+    }
+    label.opt:hover { border-color: rgba(122,162,255,0.35); background: rgba(122,162,255,0.08); }
+    input[type="radio"] { margin-top: 3px; accent-color: var(--accent); }
+    .controls { display:flex; gap:12px; flex-wrap: wrap; margin-top: 14px; }
+    button {
+      border: 0; border-radius: 12px; padding: 12px 14px; font-weight: 700;
+      cursor: pointer; color: #0b1020; background: var(--accent);
+    }
+    button.secondary { background: transparent; color: var(--text);
+      border: 1px solid rgba(122,162,255,0.35); }
+    .hint { color: var(--muted); font-size: 14px; margin-top: 10px; }
+    .error { color: var(--danger); font-weight: 700; margin: 10px 0 0; display:none; }
+    .result { display:none; }
+    .result h2 { margin: 0 0 8px; font-size: 22px; }
+    .badge { display:inline-block; padding: 6px 10px; border-radius: 999px;
+             border: 1px solid rgba(122,162,255,0.35); color: var(--text); background: rgba(122,162,255,0.12);
+             font-weight: 700; }
+    .barwrap { margin-top: 10px; display:grid; gap:8px; }
+    .barrow { display:grid; grid-template-columns: 1fr 180px; gap: 10px; align-items:center; }
+    .barlabel { color: var(--muted); font-size: 14px; }
+    .bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.10); overflow:hidden; }
+    .fill { height: 100%; width: 0%; background: var(--accent); }
+    footer { max-width: 920px; margin: 0 auto; padding: 8px 16px 24px; color: var(--muted); font-size: 12px; }
+    .small { font-size: 14px; color: var(--muted); line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>חידון אינטראקטיבי: איזה סוג אומץ יש לך?</h1>
+    <p>ענה/י על 7 שאלות. בסוף תקבל/י תוצאה + פירוט קצר של החוזקות שלך (מתאים לכיתה/סדנה).</p>
+  </header>
+
+  <main>
+    <form id="quizForm" class="card" aria-label="חידון אינטראקטיבי">
+      <div id="questions"></div>
+
+      <div class="controls">
+        <button type="button" id="btnResult">תן/י לי תוצאה</button>
+        <button type="button" class="secondary" id="btnReset">איפוס</button>
+      </div>
+
+      <div class="hint">טיפ: אין “תשובה נכונה” — המטרה היא להבין מה הסגנון שלך בזמן לחץ/משימה.</div>
+      <div class="error" id="errorBox">כדי לקבל תוצאה צריך לענות על כל השאלות.</div>
+    </form>
+
+    <section id="result" class="card result" aria-live="polite">
+      <div class="badge" id="resultBadge">תוצאה</div>
+      <h2 id="resultTitle"></h2>
+      <p id="resultText" class="small"></p>
+
+      <div class="barwrap" id="bars"></div>
+
+      <div class="controls" style="margin-top:16px;">
+        <button type="button" class="secondary" id="btnBack">חזרה לשאלון</button>
+        <button type="button" id="btnCopy">העתקת תוצאה</button>
+      </div>
+      <p class="hint" id="shareHint" style="display:none;">הועתק ללוח. אפשר להדביק בוואטסאפ/מסמך.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div>קובץ HTML יחיד. אפשר לערוך את השאלות/התוצאות בתוך האובייקט <code>QUIZ</code> למטה.</div>
+  </footer>
+
+  <script>
+    // =========================
+    // עריכה קלה: שאלות + תוצאות
+    // =========================
+    const QUIZ = {
+      // 4 "סגנונות אומץ" (אפשר לשנות שמות/טקסטים)
+      types: {
+        ACTION: {
+          title: "אומץ פעולה",
+          text:
+            "את/ה נכנס/ת לעשייה מהר: יוזמה, חתירה למגע עם בעיה, ויכולת להוביל אחרים דרך דוגמה אישית. " +
+            "כדאי לזכור לעצור רגע כדי לוודא שהפעולה הכי יעילה ובטוחה."
+        },
+        CARE: {
+          title: "אומץ דאגה",
+          text:
+            "החוזקה שלך היא לראות אנשים: להרגיע, לתמוך, לייצר חוסן קבוצתי ולשמור על מי שנשאר מאחור. " +
+            "כדאי לזכור שגם דאגה יכולה לכלול הצבת גבולות והחלטות חדות כשצריך."
+        },
+        THINK: {
+          title: "אומץ חשיבה",
+          text:
+            "את/ה חזק/ה בבהירות: ניתוח מצב, סדר, קבלת החלטות שקולות ועבודה עם מידע חלקי. " +
+            "כדאי לזכור שלפעמים צריך לבחור גם כשאין 100% ודאות."
+        },
+        CREATE: {
+          title: "אומץ יצירה",
+          text:
+            "את/ה מביא/ה פתרונות לא צפויים: אלתור, גמישות, ראיית אפשרויות ופריצת מסגרות כשאין תכנית. " +
+            "כדאי לזכור לעגן את היצירתיות בתיאום עם הסביבה כדי שכולם יוכלו לרוץ איתה."
+        }
+      },
+
+      // לכל תשובה יש נקודות לאחד הסגנונות
+      questions: [
+        {
+          id: "q1",
+          title: "כשיש בלגן וקולות מסביב, מה הדבר הראשון שאת/ה עושה?",
+          options: [
+            { label: "קם/ה, מארגן/ת משימות ומתחיל/ה להזיז דברים", score: { ACTION: 2 } },
+            { label: "בודק/ת מי בלחץ/מפוחד ומרגיע/ה אותו", score: { CARE: 2 } },
+            { label: "עוצר/ת רגע, אוסף/ת מידע ומבין/ה מה באמת קורה", score: { THINK: 2 } },
+            { label: "מחפש/ת פתרון יצירתי או קיצור דרך כדי לייצר סדר", score: { CREATE: 2 } }
+          ]
+        },
+        {
+          id: "q2",
+          title: "אם צריך לקבל החלטה מהר עם סיכון מסוים — מה הכי משפיע עליך?",
+          options: [
+            { label: "להזיז קדימה גם במחיר אי־נוחות", score: { ACTION: 2 } },
+            { label: "לא להשאיר אף אחד לבד/ה", score: { CARE: 2 } },
+            { label: "לחשב סיכוי–סיכון בצורה שקולה", score: { THINK: 2 } },
+            { label: "למצוא דרך שלישית שמקטינה סיכון", score: { CREATE: 2 } }
+          ]
+        },
+        {
+          id: "q3",
+          title: "בצוות/כיתה — איפה את/ה הכי מורגש/ת בזמן משימה?",
+          options: [
+            { label: "מוביל/ה קדימה, דוחף/ת לביצוע", score: { ACTION: 2 } },
+            { label: "שומר/ת על הלכידות והאווירה", score: { CARE: 2 } },
+            { label: "מנסח/ת תכנית ומחלק/ת אחריות", score: { THINK: 2 } },
+            { label: "מעלה רעיונות ומחלץ/ת את הצוות מתקיעות", score: { CREATE: 2 } }
+          ]
+        },
+        {
+          id: "q4",
+          title: "כשאת/ה רואה עוול/אפליה — מה את/ה נוטה לעשות?",
+          options: [
+            { label: "מדבר/ת עכשיו ובקול ברור", score: { ACTION: 2 } },
+            { label: "תומך/ת בנפגע/ת ומחזק/ת אותו/ה", score: { CARE: 2 } },
+            { label: "אוסף/ת עובדות ומנסח/ת טיעון חזק", score: { THINK: 2 } },
+            { label: "מוצא/ת מהלך חכם שיזיז את המערכת", score: { CREATE: 2 } }
+          ]
+        },
+        {
+          id: "q5",
+          title: "מה יותר 'אומץ' בעיניך?",
+          options: [
+            { label: "לזוז ראשון כשכולם קפואים", score: { ACTION: 2 } },
+            { label: "להישאר בשביל אחרים כשקשה", score: { CARE: 2 } },
+            { label: "לקבל החלטה נכונה גם תחת לחץ", score: { THINK: 2 } },
+            { label: "להמציא פתרון כשאין שום פתרון", score: { CREATE: 2 } }
+          ]
+        },
+        {
+          id: "q6",
+          title: "איזה משפט הכי מדבר אליך?",
+          options: [
+            { label: "״אם אין מי שיעשה — אני עושה.״", score: { ACTION: 2 } },
+            { label: "״קודם כל אנשים.״", score: { CARE: 2 } },
+            { label: "״סדר ובהירות מצילים חיים.״", score: { THINK: 2 } },
+            { label: "״גמישות היא כוח.״", score: { CREATE: 2 } }
+          ]
+        },
+        {
+          id: "q7",
+          title: "כשמתחילים משהו חדש ומאתגר — את/ה בדרך כלל…",
+          options: [
+            { label: "קופץ/ת למים ומתקדם/ת תוך כדי", score: { ACTION: 2 } },
+            { label: "בודק/ת מי צריך עזרה כדי שכולם יצליחו", score: { CARE: 2 } },
+            { label: "בונה/ה תכנית שלבים לפני שמתחיל/ה", score: { THINK: 2 } },
+            { label: "מנסה/ה מהר כמה דרכים עד שמשהו עובד", score: { CREATE: 2 } }
+          ]
+        }
+      ]
+    };
+
+    // =========================
+    // בניית השאלון
+    // =========================
+    const questionsEl = document.getElementById("questions");
+    const form = document.getElementById("quizForm");
+    const errorBox = document.getElementById("errorBox");
+
+    function renderQuiz() {
+      questionsEl.innerHTML = "";
+      QUIZ.questions.forEach((q, idx) => {
+        const card = document.createElement("section");
+        card.className = "card";
+        card.style.margin = "0 0 12px";
+        card.innerHTML = `
+          <h3 class="q-title">${idx + 1}. ${q.title}</h3>
+          <div class="options" role="radiogroup" aria-label="${q.title}"></div>
+        `;
+        const opts = card.querySelector(".options");
+
+        q.options.forEach((opt, j) => {
+          const id = `${q.id}_${j}`;
+          const label = document.createElement("label");
+          label.className = "opt";
+          label.setAttribute("for", id);
+
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = q.id;
+          input.id = id;
+          input.value = j;
+          input.required = true;
+
+          const span = document.createElement("span");
+          span.textContent = opt.label;
+
+          label.appendChild(input);
+          label.appendChild(span);
+          opts.appendChild(label);
+        });
+
+        questionsEl.appendChild(card);
+      });
+    }
+
+    // =========================
+    // חישוב תוצאה
+    // =========================
+    function computeScores() {
+      const scores = { ACTION: 0, CARE: 0, THINK: 0, CREATE: 0 };
+
+      for (const q of QUIZ.questions) {
+        const picked = form.querySelector(`input[name="${q.id}"]:checked`);
+        if (!picked) return null;
+        const opt = q.options[Number(picked.value)];
+        for (const [k, v] of Object.entries(opt.score)) scores[k] += v;
+      }
+      return scores;
+    }
+
+    function pickResult(scores) {
+      // מציאת מקסימום; אם תיקו—נבחר לפי סדר עדיפות קבוע (אפשר לשנות)
+      const order = ["ACTION", "CARE", "THINK", "CREATE"];
+      let best = order[0];
+      for (const key of order) {
+        if (scores[key] > scores[best]) best = key;
+      }
+      return best;
+    }
+
+    function pct(value, max) {
+      if (max <= 0) return 0;
+      return Math.round((value / max) * 100);
+    }
+
+    // =========================
+    // UI תוצאה
+    // =========================
+    const resultEl = document.getElementById("result");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultText = document.getElementById("resultText");
+    const resultBadge = document.getElementById("resultBadge");
+    const barsEl = document.getElementById("bars");
+    const shareHint = document.getElementById("shareHint");
+
+    function showResult(scores) {
+      const bestKey = pickResult(scores);
+      const type = QUIZ.types[bestKey];
+
+      // טקסט תוצאה
+      resultBadge.textContent = "התוצאה שלך";
+      resultTitle.textContent = type.title;
+      resultText.textContent = type.text;
+
+      // פסי חוזקה
+      const max = Math.max(...Object.values(scores));
+      barsEl.innerHTML = "";
+
+      const labels = {
+        ACTION: "פעולה",
+        CARE: "דאגה",
+        THINK: "חשיבה",
+        CREATE: "יצירה"
+      };
+
+      for (const key of ["ACTION","CARE","THINK","CREATE"]) {
+        const row = document.createElement("div");
+        row.className = "barrow";
+        const left = document.createElement("div");
+        left.innerHTML = `<div class="barlabel">${labels[key]} — ${scores[key]} נק׳</div>`;
+        const right = document.createElement("div");
+        right.className = "bar";
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        fill.style.width = pct(scores[key], max) + "%";
+        right.appendChild(fill);
+        row.appendChild(left);
+        row.appendChild(right);
+        barsEl.appendChild(row);
+      }
+
+      // מעבר תצוגה
+      document.getElementById("quizForm").style.display = "none";
+      resultEl.style.display = "block";
+      errorBox.style.display = "none";
+      shareHint.style.display = "none";
+
+      // גלילה לתוצאה
+      resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function showQuiz() {
+      resultEl.style.display = "none";
+      document.getElementById("quizForm").style.display = "block";
+      shareHint.style.display = "none";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // =========================
+    // כפתורים
+    // =========================
+    document.getElementById("btnResult").addEventListener("click", () => {
+      const scores = computeScores();
+      if (!scores) {
+        errorBox.style.display = "block";
+        errorBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      showResult(scores);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      form.reset();
+      errorBox.style.display = "none";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    document.getElementById("btnBack").addEventListener("click", () => {
+      showQuiz();
+    });
+
+    document.getElementById("btnCopy").addEventListener("click", async () => {
+      const scores = computeScores() || { ACTION: 0, CARE: 0, THINK: 0, CREATE: 0 };
+      const bestKey = pickResult(scores);
+      const type = QUIZ.types[bestKey];
+
+      const text =
+        `התוצאה שלי: ${type.title}\n` +
+        `${type.text}\n\n` +
+        `ניקוד:\n` +
+        `• פעולה: ${scores.ACTION}\n` +
+        `• דאגה: ${scores.CARE}\n` +
+        `• חשיבה: ${scores.THINK}\n` +
+        `• יצירה: ${scores.CREATE}\n`;
+
+      try {
+        await navigator.clipboard.writeText(text);
+        shareHint.style.display = "block";
+      } catch (e) {
+        // fallback
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        shareHint.style.display = "block";
+      }
+    });
+
+    // init
+    renderQuiz();
+  </script>
+</body>
+</html>
